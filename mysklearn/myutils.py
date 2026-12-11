@@ -228,3 +228,30 @@ def tdidt_predict(tree, instance):
         if branch[1] == instance[index]:
             return tdidt_predict(branch[2], instance)
         
+
+
+def handle_missing_values(X_train, X_test, features):
+    """Replace missing nutritional values with the training median
+    and missing ingredient values with -1.
+    """
+
+    X_train = [row.copy() for row in X_train]
+    X_test = [row.copy() for row in X_test]
+
+    for i, name in enumerate(features):
+
+        if name.startswith("contains_"):
+            replacement = -1
+
+        else:
+            values = [row[i] for row in X_train
+                      if row[i] not in ["NA", ""]]
+
+            replacement = np.median(values)
+
+        for dataset in [X_train, X_test]:
+            for row in dataset:
+                if row[i] in ["NA", ""]:
+                    row[i] = replacement
+
+    return X_train, X_test

@@ -1,0 +1,13 @@
+Feature Subset,Number of Bins,Mean Accuracy (%),Std Dev (%)
+Selected Features,3,99.37,0.22
+Selected Features,2,98.83,0.73
+All Features,3,98.74,0.53
+All Features,2,98.38,0.67
+Selected Features,4,98.29,0.6
+Selected Features,5,98.29,0.53
+All Features,5,98.02,0.61
+All Features,4,97.93,0.73
+Nutrition Only,4,97.48,0.61
+Nutrition Only,3,96.94,0.6
+Nutrition Only,5,96.04,0.77
+Nutrition Only,2,95.86,1.22

@@ -410,3 +410,50 @@ def binary_f1_score(y_true, y_pred, labels=None, pos_label=None):
         return 0.0
 
     return 2 * (precision * recall) / (precision + recall)
+
+
+def stratified_train_test_split(X, y, test_size=1/3, random_state=None):
+    """Randomly splits data while preserving class proportions."""
+
+    rng = np.random.RandomState(random_state)
+
+    classes = sorted(set(y))
+    groups = []
+
+    # Group indices by class
+    for label in classes:
+        indices = [i for i in range(len(y)) if y[i] == label]
+        rng.shuffle(indices)
+        groups.append(indices)
+
+    # Calculate the number of test instances per class
+    proportions = [len(group) * test_size for group in groups]
+    counts = [int(value) for value in proportions]
+
+    # Distribute remaining test instances
+    remaining = math.ceil(len(y) * test_size) - sum(counts)
+
+    order = sorted(range(len(classes)),
+                   key=lambda i: proportions[i] - counts[i],
+                   reverse=True)
+
+    for i in order[:remaining]:
+        counts[i] += 1
+
+    train_indices = []
+    test_indices = []
+
+    # Split each class
+    for i in range(len(groups)):
+        test_indices.extend(groups[i][:counts[i]])
+        train_indices.extend(groups[i][counts[i]:])
+
+    rng.shuffle(train_indices)
+    rng.shuffle(test_indices)
+
+    X_train = [X[i] for i in train_indices]
+    X_test = [X[i] for i in test_indices]
+    y_train = [y[i] for i in train_indices]
+    y_test = [y[i] for i in test_indices]
+
+    return X_train, X_test, y_train, y_test

@@ -255,3 +255,252 @@ def handle_missing_values(X_train, X_test, features):
                     row[i] = replacement
 
     return X_train, X_test
+
+
+
+def select_features(X_data, feature_names, features):
+    """Select the specified attributes from a dataset."""
+
+    indices = [feature_names.index(name) for name in features]
+
+    return [[row[i] for i in indices] for row in X_data]
+
+
+def normalize_data(X_train, X_test, features):
+    """Perform min-max normalization using the training data."""
+
+    X_train = np.array(X_train, dtype=float)
+    X_test = np.array(X_test, dtype=float)
+
+    for i, name in enumerate(features):
+
+        if name.startswith("contains_"):
+            X_train[X_train[:, i] == -1, i] = 0.5
+            X_test[X_test[:, i] == -1, i] = 0.5
+
+        else:
+            minimum = X_train[:, i].min()
+            maximum = X_train[:, i].max()
+
+            if maximum != minimum:
+                X_train[:, i] = (X_train[:, i] - minimum) / (maximum - minimum)
+                X_test[:, i] = (X_test[:, i] - minimum) / (maximum - minimum)
+
+            else:
+                X_train[:, i] = 0
+                X_test[:, i] = 0
+
+    return X_train.tolist(), X_test.tolist()
+
+
+def discretize_data(X_train, X_test, features, n_bins=3):
+    """Discretize numerical attributes using training percentiles."""
+
+    X_train = [row.copy() for row in X_train]
+    X_test = [row.copy() for row in X_test]
+
+    for i, name in enumerate(features):
+
+        if not name.startswith("contains_"):
+
+            values = [row[i] for row in X_train]
+
+            cutoffs = np.percentile(
+                values, [100 * j / n_bins for j in range(1, n_bins)]
+            )
+
+            for dataset in [X_train, X_test]:
+                for row in dataset:
+                    row[i] = int(sum(row[i] > cutoff for cutoff in cutoffs))
+
+    return X_train, X_test
+
+
+def prepare_data(X_train, X_test, features, classifier, parameter):
+    """Handle missing values and preprocess data for a classifier."""
+
+    X_train, X_test = handle_missing_values(
+        X_train, X_test, features
+    )
+
+    if classifier == "KNN":
+        X_train, X_test = normalize_data(
+            X_train, X_test, features
+        )
+
+    elif classifier == "Naive Bayes":
+        X_train, X_test = discretize_data(
+            X_train, X_test, features, parameter
+        )
+
+    return X_train, X_test
+
+
+def create_classifier(classifier, parameter):
+    """Create the specified classifier."""
+
+    from mysklearn.myclassifiers import MyKNeighborsClassifier
+    from mysklearn.myclassifiers import MyNaiveBayesClassifier
+
+    if classifier == "KNN":
+        return MyKNeighborsClassifier(n_neighbors=parameter)
+
+    elif classifier == "Naive Bayes":
+        return MyNaiveBayesClassifier()
+
+    raise ValueError("Unknown classifier")
+
+
+def tune_classifier(X_train, y_train, feature_names,
+                    feature_subsets, classifier, parameters, n_runs=5):
+    """Evaluate different feature subsets and classifier parameters."""
+
+    from mysklearn import myevaluation
+
+    results = {}
+
+    for name, features in feature_subsets.items():
+
+        X_sub = select_features(X_train, feature_names, features)
+
+        for parameter in parameters:
+
+            accuracies = []
+
+            for seed in range(n_runs):
+
+                X_tr, X_val, y_tr, y_val = myevaluation.stratified_train_test_split(
+                    X_sub, y_train, test_size=1/3, random_state=seed
+                )
+
+                X_tr, X_val = prepare_data(
+                    X_tr, X_val, features, classifier, parameter
+                )
+
+                model = create_classifier(classifier, parameter)
+                model.fit(X_tr, y_tr)
+
+                predictions = model.predict(X_val)
+
+                accuracy = myevaluation.accuracy_score(y_val, predictions)
+
+                accuracies.append(accuracy)
+
+            results[(name, parameter)] = accuracies
+
+    return results
+
+
+def display_tuning_results(results, parameter_name):
+    """Display mean validation accuracy and standard deviation."""
+
+    from mysklearn.mypytable import MyPyTable
+
+    rows = []
+
+    for (name, parameter), accuracies in results.items():
+
+        rows.append([
+            name,
+            parameter,
+            round(np.mean(accuracies) * 100, 2),
+            round(np.std(accuracies) * 100, 2)
+        ])
+
+    rows.sort(key=lambda row: row[2], reverse=True)
+
+    result_table = MyPyTable(
+        ["Feature Subset", parameter_name,
+         "Mean Accuracy (%)", "Std Dev (%)"],
+        rows
+    )
+
+    result_table.pretty_print()
+
+    return result_table
+
+
+def get_best_parameters(results):
+    """Return the feature subset and parameter with the highest accuracy."""
+
+    return max(results, key=lambda key: np.mean(results[key]))
+
+
+def evaluate_classifier(X_train, X_test, y_train, y_test,
+                        feature_names, features, classifier, parameter):
+    """Train and evaluate a classifier using the reserved test set."""
+
+    from mysklearn import myevaluation
+
+    X_train = select_features(X_train, feature_names, features)
+    X_test = select_features(X_test, feature_names, features)
+
+    X_train, X_test = prepare_data(
+        X_train, X_test, features, classifier, parameter
+    )
+
+    model = create_classifier(classifier, parameter)
+
+    model.fit(X_train, y_train)
+
+    predictions = model.predict(X_test)
+
+    accuracy = myevaluation.accuracy_score(y_test, predictions)
+
+    return accuracy, predictions
+
+
+def display_confusion_matrix(y_test, predictions, classes):
+    """Generate and display a confusion matrix."""
+
+    from mysklearn import myevaluation
+    from mysklearn.mypytable import MyPyTable
+
+    matrix = myevaluation.confusion_matrix(
+        y_test, predictions, classes
+    )
+
+    rows = [[classes[i]] + matrix[i] for i in range(len(classes))]
+
+    matrix_table = MyPyTable(
+        ["Actual / Predicted"] + classes,
+        rows
+    )
+
+    matrix_table.pretty_print()
+
+    return matrix_table
+
+
+def plot_tuning_results(results, feature_subsets, parameters,
+                        parameter_name, classifier, figure_number):
+    """Visualize classification accuracy across parameter settings."""
+
+    import matplotlib.pyplot as plt
+
+    plt.figure(figsize=(8, 5))
+
+    for name in feature_subsets:
+
+        accuracies = [
+            np.mean(results[(name, p)]) * 100
+            for p in parameters
+        ]
+
+        plt.plot(parameters, accuracies, marker="o", label=name)
+
+    plt.xlabel(parameter_name)
+    plt.ylabel("Mean Validation Accuracy (%)")
+    plt.title(classifier + " Parameter Tuning")
+    plt.xticks(parameters)
+    plt.ylim(0, 100)
+    plt.legend()
+
+    plt.figtext(
+        0.5, 0.02,
+        f"Figure {figure_number}. {classifier} validation accuracy across parameter settings.",
+        ha="center", fontsize=10
+    )
+
+    plt.tight_layout(rect=[0, 0.06, 1, 1])
+    plt.show()

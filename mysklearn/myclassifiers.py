@@ -274,3 +274,5 @@ class MyNaiveBayesClassifier:
             predictions.append(predicted_class)
 
         return predictions
+
+    

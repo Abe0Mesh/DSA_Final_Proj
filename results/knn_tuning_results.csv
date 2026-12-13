@@ -1,0 +1,16 @@
+Feature Subset,K,Mean Accuracy (%),Std Dev (%)
+Selected Features,3,94.59,0.64
+Selected Features,1,94.23,0.77
+All Features,3,94.14,0.94
+Selected Features,5,93.96,1.13
+Selected Features,7,93.69,2.17
+All Features,1,93.33,0.6
+Selected Features,9,93.15,2.14
+All Features,5,92.7,0.6
+All Features,9,92.34,1.34
+All Features,7,92.16,0.97
+Nutrition Only,3,89.73,1.6
+Nutrition Only,7,89.46,1.32
+Nutrition Only,1,89.28,1.52
+Nutrition Only,9,89.28,1.08
+Nutrition Only,5,89.19,1.61

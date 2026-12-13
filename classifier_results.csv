@@ -1,3 +1,0 @@
-Classifier,Feature Subset,Parameters,Test Accuracy (%)
-KNN,All Retained Features,K = 1,98.2
-Naive Bayes,Selected Features,Bins = 3,98.5

@@ -1,5 +1,5 @@
 Actual / Predicted,Caramel,Chewing Gum,Chocolate,Gummy
-Caramel,73,4,3,4
-Chewing Gum,0,83,0,1
-Chocolate,0,0,82,1
-Gummy,3,7,0,73
+Caramel,73,1,3,7
+Chewing Gum,1,81,0,2
+Chocolate,1,1,81,0
+Gummy,0,7,0,76

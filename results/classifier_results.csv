@@ -1,3 +1,5 @@
 Classifier,Feature Subset,Parameters,Test Accuracy (%)
 KNN,Selected Features,K = 3,92.51
 Naive Bayes,Selected Features,Bins = 3,93.11
+Random Forest,All Features,"N, M, F = (100, 20, 1)",93.11
+Decision Tree,All Features,Bins = 3,91.02

@@ -513,8 +513,8 @@ def plot_tuning_results(results, feature_subsets, parameters,
 
     is_tuple = len(parameters) > 0 and isinstance(parameters[0], tuple)
     x_vals = list(range(len(parameters))) if is_tuple else parameters
-    x_labels = [f"M={p[1]}, F={p[2]}" for p in parameters] if is_tuple else parameters
-
+    x_labels = [str(p) for p in parameters] if is_tuple else parameters
+    
     for name in feature_subsets:
 
         accuracies = [

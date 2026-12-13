@@ -63,22 +63,36 @@ def partition_instances(instances, attribute, attribute_domains):
 
 
 
-def select_attribute(instances, available_attributes, attribute_domains):
+def compute_random_subset(values, num_values, rng=None):
+    """Select num_values unique items randomly from values without replacement."""
+    if num_values >= len(values):
+        return list(values)
+    if rng is None:
+        indices = np.random.choice(len(values), size=num_values, replace=False)
+    else:
+        indices = rng.choice(len(values), size=num_values, replace=False)
+    return [values[i] for i in indices]
+
+
+def select_attribute(instances, available_attributes, attribute_domains, F=None, rng=None):
     """
-    Calculate the weighted entropy for each available attribute and
-    select the attribute with the lowest weighted entropy.
+    Calculate the weighted entropy for each candidate attribute (or a random
+    subset of size F) and select the attribute with the lowest weighted entropy.
 
     Args:
         instances: List of instances.
         available_attributes: List of attributes not yet split on.
         attribute_domains: Dictionary mapping attributes to possible values.
+        F: Optional number of random attributes to consider at this node.
+        rng: Optional numpy RandomState for reproducible random selection.
 
     Returns:
         str: Attribute with the lowest weighted entropy.
     """
+    candidates = available_attributes if F is None else compute_random_subset(available_attributes, F, rng=rng)
     weighted_ents = {}
 
-    for attribute in available_attributes:
+    for attribute in candidates:
         p = partition_instances(instances, attribute, attribute_domains)
 
         weight_ent = 0
@@ -153,7 +167,7 @@ def majority_vote(instances):
 
 
 
-def tdidt(instances, available_attributes, attribute_domains):
+def tdidt(instances, available_attributes, attribute_domains, F=None, rng=None):
     """
     Recursively construct a decision tree by selecting attributes,
     partitioning instances, and checking the three base cases:
@@ -165,11 +179,13 @@ def tdidt(instances, available_attributes, attribute_domains):
         instances: List of instances.
         available_attributes: List of attributes not yet split on.
         attribute_domains: Dictionary mapping attributes to possible values.
+        F: Optional number of random attributes to consider at each split.
+        rng: Optional numpy RandomState for reproducible random selection.
 
     Returns:
         list: Decision tree in nested list representation.
     """
-    split_att = select_attribute(instances, available_attributes, attribute_domains)
+    split_att = select_attribute(instances, available_attributes, attribute_domains, F=F, rng=rng)
 
     tree = ["Attribute", split_att]
 
@@ -182,7 +198,8 @@ def tdidt(instances, available_attributes, attribute_domains):
 
         # Case 1: Empty partition (backtrack)
         if len(partition) == 0:
-            return ["Leaf", majority_vote(instances), len(instances), len(instances)]
+            leaf = ["Leaf", majority_vote(instances), 0, len(instances)]
+            value_subtree.append(leaf)
 
         # Case 2: All instances have the same class
         elif all_same_class(partition):
@@ -196,7 +213,7 @@ def tdidt(instances, available_attributes, attribute_domains):
 
         # Otherwise, recursively split again
         else:
-            subtree = tdidt(partition, available_attributes.copy(), attribute_domains)
+            subtree = tdidt(partition, available_attributes.copy(), attribute_domains, F=F, rng=rng)
             value_subtree.append(subtree)
 
         tree.append(value_subtree)
@@ -205,7 +222,7 @@ def tdidt(instances, available_attributes, attribute_domains):
 
 
 
-def tdidt_predict(tree, instance):
+def tdidt_predict(tree, instance, default_label=None):
     """
     Recursively traverse a decision tree using an instance's attribute
     values until a leaf node is reached.
@@ -213,6 +230,7 @@ def tdidt_predict(tree, instance):
     Args:
         tree: Decision tree in nested list representation.
         instance: A single test instance without a class label.
+        default_label: Fallback label if an unseen attribute value is encountered.
 
     Returns:
         str: Predicted class label.
@@ -226,7 +244,9 @@ def tdidt_predict(tree, instance):
 
     for branch in tree[2:]:
         if branch[1] == instance[index]:
-            return tdidt_predict(branch[2], instance)
+            return tdidt_predict(branch[2], instance, default_label=default_label)
+
+    return default_label
         
 
 
@@ -333,6 +353,12 @@ def prepare_data(X_train, X_test, features, classifier, parameter):
             X_train, X_test, features, parameter
         )
 
+    elif classifier == "Random Forest":
+        n_bins = parameter[3] if isinstance(parameter, tuple) and len(parameter) == 4 else 3
+        X_train, X_test = discretize_data(
+            X_train, X_test, features, n_bins
+        )
+
     return X_train, X_test
 
 
@@ -341,12 +367,17 @@ def create_classifier(classifier, parameter):
 
     from mysklearn.myclassifiers import MyKNeighborsClassifier
     from mysklearn.myclassifiers import MyNaiveBayesClassifier
+    from mysklearn.myclassifiers import MyRandomForestClassifier
 
     if classifier == "KNN":
         return MyKNeighborsClassifier(n_neighbors=parameter)
 
     elif classifier == "Naive Bayes":
         return MyNaiveBayesClassifier()
+
+    elif classifier == "Random Forest":
+        N, M, F = parameter[:3]
+        return MyRandomForestClassifier(N=N, M=M, F=F, random_state=42)
 
     raise ValueError("Unknown classifier")
 
@@ -480,6 +511,10 @@ def plot_tuning_results(results, feature_subsets, parameters,
 
     plt.figure(figsize=(8, 5))
 
+    is_tuple = len(parameters) > 0 and isinstance(parameters[0], tuple)
+    x_vals = list(range(len(parameters))) if is_tuple else parameters
+    x_labels = [f"M={p[1]}, F={p[2]}" for p in parameters] if is_tuple else parameters
+
     for name in feature_subsets:
 
         accuracies = [
@@ -487,12 +522,12 @@ def plot_tuning_results(results, feature_subsets, parameters,
             for p in parameters
         ]
 
-        plt.plot(parameters, accuracies, marker="o", label=name)
+        plt.plot(x_vals, accuracies, marker="o", label=name)
 
     plt.xlabel(parameter_name)
     plt.ylabel("Mean Validation Accuracy (%)")
     plt.title(classifier + " Parameter Tuning")
-    plt.xticks(parameters)
+    plt.xticks(x_vals, x_labels, rotation=45 if is_tuple else 0)
     plt.ylim(0, 100)
     plt.legend()
 

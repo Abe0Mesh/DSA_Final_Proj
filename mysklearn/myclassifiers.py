@@ -1,3 +1,6 @@
+import numpy as np
+
+from mysklearn import myevaluation
 from mysklearn import myutils as my
 
 
@@ -273,4 +276,84 @@ class MyNaiveBayesClassifier:
 
             predictions.append(predicted_class)
 
+        return predictions
+
+
+class MyRandomForestClassifier:
+    """Represents a Random Forest classifier built from an ensemble of TDIDT trees.
+
+    Attributes:
+        N(int): Number of candidate trees to generate via bootstrap sampling.
+        M(int): Number of top-performing trees (by OOB accuracy) to keep.
+        F(int or None): Number of random attributes considered at each tree split.
+            Defaults to int(sqrt(n_features)) if None.
+        random_state(int or None): Seed for reproducible bootstrap and attribute sampling.
+        trees(list): The M selected decision trees.
+    """
+
+    def __init__(self, N=20, M=7, F=None, random_state=None):
+        self.N = N
+        self.M = M
+        self.F = F
+        self.random_state = random_state
+        self.X_train = None
+        self.y_train = None
+        self.trees = None
+        self.default_label = None
+
+    def fit(self, X_train, y_train):
+        """Builds N trees on bootstrap samples, scores each on OOB data, and keeps the top M."""
+        self.X_train = X_train
+        self.y_train = y_train
+        self.default_label = my.majority_vote([[y] for y in y_train])
+
+        n_features = len(X_train[0])
+        f_val = max(1, int(np.sqrt(n_features))) if self.F is None else self.F
+
+        available_attributes = ["att" + str(i) for i in range(n_features)]
+        attribute_domains = {
+            "att" + str(i): sorted(set(row[i] for row in X_train))
+            for i in range(n_features)
+        }
+
+        rng = np.random.RandomState(self.random_state)
+        candidates = []
+
+        for i in range(self.N):
+            boot_seed = None if self.random_state is None else self.random_state + i
+            X_bag, X_oob, y_bag, y_oob = myevaluation.bootstrap_sample(
+                X_train, y_train, random_state=boot_seed
+            )
+            instances = [X_bag[j] + [y_bag[j]] for j in range(len(X_bag))]
+            tree = my.tdidt(
+                instances,
+                available_attributes.copy(),
+                attribute_domains,
+                F=f_val,
+                rng=rng,
+            )
+
+            if len(X_oob) > 0:
+                y_oob_pred = [
+                    my.tdidt_predict(tree, inst, default_label=self.default_label)
+                    for inst in X_oob
+                ]
+                oob_acc = myevaluation.accuracy_score(y_oob, y_oob_pred)
+            else:
+                oob_acc = 0.0
+
+            candidates.append((oob_acc, i, tree))
+
+        candidates.sort(key=lambda item: (-item[0], item[1]))
+        self.trees = [item[2] for item in candidates[:min(self.M, len(candidates))]]
+
+    def predict(self, X_test):
+        """Predicts class labels for X_test using simple majority voting across the M trees."""
+        predictions = []
+        for instance in X_test:
+            votes = [
+                my.tdidt_predict(tree, instance, default_label=self.default_label)
+                for tree in self.trees
+            ]
+            predictions.append(my.majority_vote([[v] for v in votes]))
         return predictions

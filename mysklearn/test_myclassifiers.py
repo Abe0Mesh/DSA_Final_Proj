@@ -1,6 +1,12 @@
 import numpy as np
 
-from mysklearn.myclassifiers import MyKNeighborsClassifier, MyNaiveBayesClassifier, MyDecisionTreeClassifier
+from mysklearn import myutils as my
+from mysklearn.myclassifiers import (
+    MyKNeighborsClassifier,
+    MyNaiveBayesClassifier,
+    MyDecisionTreeClassifier,
+    MyRandomForestClassifier,
+)
 
 
 def test_kneighbors_classifier_kneighbors():
@@ -559,4 +565,94 @@ def test_decision_tree_classifier_predict():
     
     assert predictions1 == actual_predictions1
     assert predictions2 == actual_predictions2
+
+
+def test_compute_random_subset():
+    attrs = ["att0", "att1", "att2", "att3"]
+    rng = np.random.RandomState(42)
+
+    subset = my.compute_random_subset(attrs, 2, rng=rng)
+    assert len(subset) == 2
+    assert len(set(subset)) == 2
+    assert set(subset).issubset(set(attrs))
+
+    full_subset = my.compute_random_subset(attrs, 10, rng=rng)
+    assert set(full_subset) == set(attrs)
+
+
+def test_random_forest_classifier_fit():
+    x_train = [
+        ["Senior", "Java", "no", "no"],
+        ["Senior", "Java", "no", "yes"],
+        ["Mid", "Python", "no", "no"],
+        ["Junior", "Python", "no", "no"],
+        ["Junior", "R", "yes", "no"],
+        ["Junior", "R", "yes", "yes"],
+        ["Mid", "R", "yes", "yes"],
+        ["Senior", "Python", "no", "no"],
+        ["Senior", "R", "yes", "no"],
+        ["Junior", "Python", "yes", "no"],
+        ["Senior", "Python", "yes", "yes"],
+        ["Mid", "Python", "no", "yes"],
+        ["Mid", "Java", "yes", "no"],
+        ["Junior", "Python", "no", "yes"],
+    ]
+    y_train = [
+        "False", "False", "True", "True", "True", "False", "True",
+        "False", "True", "True", "True", "True", "True", "False",
+    ]
+
+    rf = MyRandomForestClassifier(N=20, M=7, F=2, random_state=42)
+    rf.fit(x_train, y_train)
+    assert len(rf.trees) == 7
+    for tree in rf.trees:
+        assert tree[0] in ("Attribute", "Leaf")
+
+    rf_small = MyRandomForestClassifier(N=10, M=3, F=None, random_state=7)
+    rf_small.fit(x_train, y_train)
+    assert len(rf_small.trees) == 3
+
+
+def test_random_forest_classifier_predict():
+    x_train = [
+        ["Senior", "Java", "no", "no"],
+        ["Senior", "Java", "no", "yes"],
+        ["Mid", "Python", "no", "no"],
+        ["Junior", "Python", "no", "no"],
+        ["Junior", "R", "yes", "no"],
+        ["Junior", "R", "yes", "yes"],
+        ["Mid", "R", "yes", "yes"],
+        ["Senior", "Python", "no", "no"],
+        ["Senior", "R", "yes", "no"],
+        ["Junior", "Python", "yes", "no"],
+        ["Senior", "Python", "yes", "yes"],
+        ["Mid", "Python", "no", "yes"],
+        ["Mid", "Java", "yes", "no"],
+        ["Junior", "Python", "no", "yes"],
+    ]
+    y_train = [
+        "False", "False", "True", "True", "True", "False", "True",
+        "False", "True", "True", "True", "True", "True", "False",
+    ]
+
+    rf1 = MyRandomForestClassifier(N=20, M=7, F=2, random_state=42)
+    rf1.fit(x_train, y_train)
+
+    x_test = [
+        ["Junior", "Java", "yes", "no"],
+        ["Junior", "Java", "yes", "yes"],
+        ["Mid", "Python", "no", "no"],
+        ["Senior", "Java", "no", "no"],
+    ]
+    preds1 = rf1.predict(x_test)
+    assert len(preds1) == len(x_test)
+    assert set(preds1).issubset({"True", "False"})
+
+    rf2 = MyRandomForestClassifier(N=20, M=7, F=2, random_state=42)
+    rf2.fit(x_train, y_train)
+    assert rf2.predict(x_test) == preds1
+
+    train_preds = rf1.predict(x_train)
+    accuracy = sum(p == y for p, y in zip(train_preds, y_train)) / len(y_train)
+    assert accuracy >= 0.8
 

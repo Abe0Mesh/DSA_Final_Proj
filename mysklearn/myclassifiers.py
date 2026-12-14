@@ -305,26 +305,46 @@ class MyRandomForestClassifier:
         """Builds N trees on bootstrap samples, scores each on OOB data, and keeps the top M."""
         self.X_train = X_train
         self.y_train = y_train
-        self.default_label = my.majority_vote([[y] for y in y_train])
+
+        label_rows = []
+        for y in y_train:
+            label_rows.append([y])
+        self.default_label = my.majority_vote(label_rows)
 
         n_features = len(X_train[0])
-        f_val = max(1, int(np.sqrt(n_features))) if self.F is None else self.F
+        if self.F is None:
+            f_val = max(1, int(np.sqrt(n_features)))
+        else:
+            f_val = self.F
 
-        available_attributes = ["att" + str(i) for i in range(n_features)]
-        attribute_domains = {
-            "att" + str(i): sorted(set(row[i] for row in X_train))
-            for i in range(n_features)
-        }
+        available_attributes = []
+        attribute_domains = {}
+        for i in range(n_features):
+            attribute = "att" + str(i)
+            available_attributes.append(attribute)
+            values = []
+            for row in X_train:
+                if row[i] not in values:
+                    values.append(row[i])
+            attribute_domains[attribute] = sorted(values)
 
         rng = np.random.RandomState(self.random_state)
         candidates = []
 
         for i in range(self.N):
-            boot_seed = None if self.random_state is None else self.random_state + i
+            if self.random_state is None:
+                boot_seed = None
+            else:
+                boot_seed = self.random_state + i
+
             X_bag, X_oob, y_bag, y_oob = myevaluation.bootstrap_sample(
                 X_train, y_train, random_state=boot_seed
             )
-            instances = [X_bag[j] + [y_bag[j]] for j in range(len(X_bag))]
+
+            instances = []
+            for j in range(len(X_bag)):
+                instances.append(X_bag[j] + [y_bag[j]])
+
             tree = my.tdidt(
                 instances,
                 available_attributes.copy(),
@@ -334,26 +354,29 @@ class MyRandomForestClassifier:
             )
 
             if len(X_oob) > 0:
-                y_oob_pred = [
-                    my.tdidt_predict(tree, inst, default_label=self.default_label)
-                    for inst in X_oob
-                ]
+                y_oob_pred = []
+                for inst in X_oob:
+                    pred = my.tdidt_predict(tree, inst, default_label=self.default_label)
+                    y_oob_pred.append(pred)
                 oob_acc = myevaluation.accuracy_score(y_oob, y_oob_pred)
             else:
                 oob_acc = 0.0
 
-            candidates.append((oob_acc, i, tree))
+            candidates.append((oob_acc, -i, tree))
 
-        candidates.sort(key=lambda item: (-item[0], item[1]))
-        self.trees = [item[2] for item in candidates[:min(self.M, len(candidates))]]
+        candidates.sort(reverse=True)
+        keep_count = min(self.M, len(candidates))
+        self.trees = []
+        for i in range(keep_count):
+            self.trees.append(candidates[i][2])
 
     def predict(self, X_test):
         """Predicts class labels for X_test using simple majority voting across the M trees."""
         predictions = []
         for instance in X_test:
-            votes = [
-                my.tdidt_predict(tree, instance, default_label=self.default_label)
-                for tree in self.trees
-            ]
-            predictions.append(my.majority_vote([[v] for v in votes]))
+            votes = []
+            for tree in self.trees:
+                pred = my.tdidt_predict(tree, instance, default_label=self.default_label)
+                votes.append([pred])
+            predictions.append(my.majority_vote(votes))
         return predictions

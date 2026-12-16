@@ -1,12 +1,12 @@
 Feature Subset,Bins,Mean Accuracy (%),Std Dev (%)
 Selected Features,3,94.41,1.09
-All Features,3,94.05,1.46
+All Features,3,94.14,1.4
 Selected Features,2,93.87,0.97
-All Features,5,93.24,1.03
+All Features,5,93.51,1.2
+All Features,2,93.06,0.73
 Selected Features,4,93.06,1.41
-All Features,2,92.97,0.88
-All Features,4,92.61,0.54
-Selected Features,5,92.25,1.04
+All Features,4,92.7,0.44
+Selected Features,5,92.43,1.38
 Nutrition Only,4,87.3,2.41
 Nutrition Only,2,86.22,1.5
 Nutrition Only,5,85.95,1.74
